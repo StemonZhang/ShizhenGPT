@@ -256,3 +256,14 @@ The benchmark is composed of 7 sections, each compiled from different authoritat
       url={https://arxiv.org/abs/2508.14706},
 }
 ```
+
+
+---
+
+## 🚀 Serving (API)
+
+生产化对外服务（OpenAI 兼容 API）的完整方案与可运行部署包在 [`deploy/`](deploy/README.md)：
+
+- 三层架构：as-is Demo（本 README 上方）. 本地服务（`deploy/start_vllm.*` + `deploy/gateway/`，24G 显存单卡可跑）. 对外托管（systemd + Nginx + Prometheus，见 `deploy/ops/`）
+- 步骤、验收、成本见仓库同级文档《ShizhenGPT-7B-VL API 化部署方案》（18 页）
+- 与 untrusted 侧「直接调用 DeepSeek 官方 API」的取舍在文档第 0 章与第 8 章

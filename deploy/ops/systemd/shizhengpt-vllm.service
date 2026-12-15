@@ -1,0 +1,33 @@
+[Unit]
+Description=ShizhenGPT-7B-VL vLLM inference server
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=shizhengpt
+Group=shizhengpt
+WorkingDirectory=/opt/shizhengpt
+Environment=VLLM_BASE=http://127.0.0.1:8000/v1
+Environment=MODEL_PATH=/opt/models/ShizhenGPT-7B-VL
+Environment=MAX_MODEL_LEN=8192
+Environment=GPU_MEMORY_UTILIZATION=0.90
+# CUDA 显存碎片会导致长时间运行后 OOM，建议固定分配
+Environment=PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True
+Environment=HF_HUB_OFFLINE=1
+ExecStart=/opt/shizhengpt/venv/bin/vllm serve /opt/models/ShizhenGPT-7B-VL \
+  --served-model-name shizhengpt-vl \
+  --host 127.0.0.1 --port 8000 \
+  --dtype bfloat16 \
+  --max-model-len 8192 \
+  --gpu-memory-utilization 0.90 \
+  --limit-mm-per-prompt '{"image": 2, "video": 0}' \
+  --mm-processor-kwargs '{"max_pixels": 151200}' \
+  --enable-prefix-caching
+Restart=always
+RestartSec=10
+TimeoutStartSec=600
+LimitNOFILE=65535
+
+[Install]
+WantedBy=multi-user.target

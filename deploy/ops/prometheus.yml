@@ -1,0 +1,24 @@
+global:
+  scrape_interval: 15s
+  evaluation_interval: 30s
+
+scrape_configs:
+  # vLLM 自带 Prometheus 指标（TTFT/吞吐/KV 占用/排队）
+  - job_name: vllm
+    static_configs:
+      - targets: ["127.0.0.1:8000"]
+    metrics_path: /metrics
+
+  - job_name: gateway
+    static_configs:
+      - targets: ["127.0.0.1:8080"]
+    metrics_path: /metrics
+
+rule_files:
+  - /etc/prometheus/shizhengpt-rules.yml
+
+# 建议告警（写进 shizhengpt-rules.yml）：
+#  - vllm:num_requests_waiting > 5 持续 2 分钟      → 排队积压，扩卡或限流
+#  - histogram_quantile(0.99, rate(vllm:time_to_first_token_seconds_bucket[5m])) > 3 → TTFT 超标
+#  - vllm:gpu_cache_usage_perc > 0.92               → KV 接近打满，缩短 max-model-len
+#  - rate(shizhengpt_requests_total{status!="ok"}[5m]) / rate(shizhengpt_requests_total[5m]) > 0.01

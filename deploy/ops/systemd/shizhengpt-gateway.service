@@ -1,0 +1,18 @@
+[Unit]
+Description=ShizhenGPT VL Gateway (FastAPI)
+After=network-online.target shizhengpt-vllm.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=shizhengpt
+Group=shizhengpt
+WorkingDirectory=/opt/shizhengpt/gateway
+EnvironmentFile=/etc/shizhengpt/gateway.env
+ExecStart=/opt/shizhengpt/venv/bin/uvicorn app:app --host 127.0.0.1 --port 8080 --workers 2 --proxy-headers
+Restart=always
+RestartSec=5
+LimitNOFILE=65535
+
+[Install]
+WantedBy=multi-user.target
