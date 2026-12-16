@@ -41,7 +41,18 @@ from prompts import TASKS, DISCLAIMER, build_messages, strip_fences
 # ---------------------------------------------------------------- 配置
 VLLM_BASE = os.getenv("VLLM_BASE", "http://127.0.0.1:8000/v1").rstrip("/")
 MODEL_NAME = os.getenv("SERVED_MODEL_NAME", "shizhengpt-vl")
-API_KEYS = {k.strip() for k in os.getenv("SHIZHENGPT_API_KEYS", "sk-demo-123").split(",") if k.strip()}
+_raw_keys = os.getenv("SHIZHENGPT_API_KEYS", "").strip()
+if not _raw_keys:
+    if os.getenv("SHIZHENGPT_ALLOW_INSECURE_DEFAULT", "").lower() == "true":
+        print("[gateway] WARNING: SHIZHENGPT_API_KEYS 未设置，回落到演示 key sk-demo-123（仅限本机调试）", flush=True)
+        _raw_keys = "sk-demo-123"
+    else:
+        raise SystemExit(
+            "[gateway] 拒绝启动：环境变量 SHIZHENGPT_API_KEYS 未设置。\n"
+            "  生产：在 /etc/shizhengpt/gateway.env 填 1..N 个自造 key（逗号分隔）后重启；\n"
+            "  本机调试临时放行：SHIZHENGPT_ALLOW_INSECURE_DEFAULT=true"
+        )
+API_KEYS = {k.strip() for k in _raw_keys.split(",") if k.strip()}
 UPSTREAM_TIMEOUT = float(os.getenv("UPSTREAM_TIMEOUT", "90"))
 MAX_IMAGE_BYTES = int(os.getenv("MAX_IMAGE_BYTES", str(8 * 1024 * 1024)))
 MAX_PIXELS = int(os.getenv("MAX_PIXELS", "151200"))

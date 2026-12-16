@@ -157,6 +157,38 @@ shizhengpt-deploy/
 - 告警阈值建议：TTFT P99 > 3s、等待队列 > 5、5xx 比例 > 1%、显存 > 92%；
 - 成本：按量 GPU（AutoDL 4090 约 2 元/小时），低峰关机；日均 200 次以内按量比包月划算。
 
+### 5.1 API Key 是自己造的，不是申请来的
+
+网关的鉴权是一次"名单比对"：读环境变量 `SHIZHENGPT_API_KEYS`（英文逗号分隔，可放 N 个），
+请求头带 `X-API-Key` 或 `Authorization: Bearer`，命中集合即放行，否则 401。没有签发环节。
+
+```bash
+openssl rand -hex 32                      # 64 字符随机串
+echo "sk-shz-prod-wenxin-$(openssl rand -hex 16)"   # 建议加可读前缀，便于审计区分租户
+# 写进 /etc/shizhengpt/gateway.env（chmod 600）
+SHIZHENGPT_API_KEYS=sk-shz-prod-a-1f3c...,sk-shz-prod-b-77ae...
+sudo systemctl restart shizhengpt-gateway
+```
+
+- **一个调用方一把 key**：限流（`RATE_LIMIT_RPS`）与日配额（`RATE_LIMIT_DAILY`）按 key 指纹分别计数；
+- **未设置 `SHIZHENGPT_API_KEYS` 时网关拒绝启动**（避免静默用演示 key `sk-demo-123`）；本机调试要放行须显式
+  `SHIZHENGPT_ALLOW_INSECURE_DEFAULT=true`；
+- **轮换四步**：新 key 追加 → 重启 → 通知切换并看审计日志归零 → 删旧 key 再重启（无热加载，改 key 必须重启）；
+- 审计日志里 key 字段是 **sha256 前 16 位指纹**，不落明文。
+
+### 5.2 云 GPU / 公网接入
+
+原则：引擎 8000 与网关 8080 永远只绑 `127.0.0.1`，云主机上只有 Nginx 监听 `0.0.0.0:443`。
+
+| 方式 | 适用 | 客户端 base_url |
+|---|---|---|
+| 弹性公网 IP + 域名 + HTTPS | 生产（唯一推荐） | `https://api.你的域名/v1` |
+| SSH 隧道 `ssh -N -L 8080:127.0.0.1:8080 user@host` | 平台不给入站权限 / AutoDL 类按小时实例 | `http://127.0.0.1:8080/v1` |
+| `cloudflared tunnel --url http://127.0.0.1:8080` | 无公网 IP、临时演示 | 隧道分配的域名 |
+
+安全组只放 22/443；`8000`、`8080` 绝不做端口映射；证书用 `certbot --nginx` 并启用自动续期。
+AutoDL/恒源云类平台的映射地址通常没有 443/证书，适合 POC 不适合生产。详见方案文档 3.11 节。
+
 ## 6. 与 DeepSeek 的关系（重要）
 
 - **不能把底座换成 DeepSeek**：权重是在 Qwen2.5-VL-7B 上继续预训练的，换底座=重新训练；
